@@ -1,296 +1,199 @@
 import streamlit as st
 import pandas as pd
-import numpy as np
-import seaborn as sns
-import time
+import matplotlib.pyplot as plt
+from wordcloud import WordCloud, STOPWORDS
+from io import BytesIO
+import base64
+import PyPDF2
+from docx import Document
+import re
 
-from sklearn.model_selection import train_test_split, cross_val_score
-from sklearn.preprocessing import StandardScaler, MinMaxScaler
-
-# Models
-from sklearn.linear_model import (
-    LogisticRegression, LinearRegression,
-    SGDClassifier, SGDRegressor
-)
-from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
-from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
-from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
-from sklearn.svm import SVC, SVR
-
-# Metrics
-from sklearn.metrics import (
-    accuracy_score, precision_score, recall_score, f1_score,
-    mean_absolute_error, mean_squared_error, r2_score
+# -----------------------------
+# CONFIG
+# -----------------------------
+st.set_page_config(
+    page_title="Advanced Word Cloud Generator",
+    layout="wide"
 )
 
-st.set_page_config(page_title="LearnML", layout="wide")
-st.title("🚀 LearnML - Interactive ML Pipeline")
+st.title("☁️ Advanced Word Cloud Generator")
 
-# ---------------- SESSION STATE INIT ----------------
-for key in [
-    "df", "df_clean", "df_encoded", "X", "y",
-    "problem_type", "model", "trained",
-    "X_test", "y_test", "suggested_model"
-]:
-    if key not in st.session_state:
-        st.session_state[key] = None
+# -----------------------------
+# FILE READERS (CACHED)
+# -----------------------------
+@st.cache_data(show_spinner=False)
+def read_txt(file):
+    return file.getvalue().decode("utf-8", errors="ignore")
 
-# ---------------- DATA ----------------
-dataset_option = st.selectbox(
-    "Select Dataset",
-    ["None", "Iris", "Titanic", "Wine", "Diamonds"]
+@st.cache_data(show_spinner=False)
+def read_docx(file):
+    doc = Document(file)
+    return "\n".join([para.text for para in doc.paragraphs])
+
+@st.cache_data(show_spinner=False)
+def read_pdf(file):
+    pdf = PyPDF2.PdfReader(file)
+    return " ".join([page.extract_text() or "" for page in pdf.pages])
+
+# -----------------------------
+# TEXT CLEANING PIPELINE
+# -----------------------------
+def clean_text(text, lowercase=True, remove_punctuation=True):
+    if lowercase:
+        text = text.lower()
+    if remove_punctuation:
+        text = re.sub(r"[^\w\s]", "", text)
+    return text
+
+def remove_stopwords(text, stopwords_set):
+    words = text.split()
+    return " ".join([w for w in words if w not in stopwords_set])
+
+def compute_word_freq(text):
+    df = pd.DataFrame({'Word': text.split()})
+    freq = df.value_counts().reset_index(name='Count')
+    return freq.sort_values(by="Count", ascending=False)
+
+# -----------------------------
+# DOWNLOAD UTILITIES
+# -----------------------------
+def download_image(fig, format_, dpi):
+    buf = BytesIO()
+    fig.savefig(buf, format=format_, dpi=dpi, bbox_inches="tight")
+    buf.seek(0)
+    b64 = base64.b64encode(buf.read()).decode()
+    href = f'<a href="data:image/{format_};base64,{b64}" download="wordcloud.{format_}">📥 Download Image</a>'
+    return href
+
+def download_csv(df):
+    csv = df.to_csv(index=False)
+    b64 = base64.b64encode(csv.encode()).decode()
+    href = f'<a href="data:file/csv;base64,{b64}" download="word_count.csv">📥 Download CSV</a>'
+    return href
+
+# -----------------------------
+# SIDEBAR CONTROLS
+# -----------------------------
+st.sidebar.header("⚙️ Controls")
+
+use_stopwords = st.sidebar.checkbox("Use default stopwords", True)
+custom_stopwords = st.sidebar.text_area("Custom stopwords (comma-separated)")
+
+width = st.sidebar.slider("Width", 400, 2000, 1200)
+height = st.sidebar.slider("Height", 200, 2000, 800)
+max_words = st.sidebar.slider("Max Words", 50, 500, 200)
+
+colormap = st.sidebar.selectbox(
+    "Color Map",
+    ["viridis", "plasma", "inferno", "magma", "cividis"]
 )
 
-uploaded_file = st.file_uploader("Upload CSV", type=["csv"])
+# -----------------------------
+# FILE UPLOAD
+# -----------------------------
+uploaded_file = st.file_uploader("📁 Upload TXT, PDF, or DOCX", type=["txt", "pdf", "docx"])
 
-if dataset_option != "None" or uploaded_file:
-    if dataset_option == "Iris":
-        df = sns.load_dataset("iris")
-    elif dataset_option == "Titanic":
-        df = sns.load_dataset("titanic")
-    elif dataset_option == "Diamonds":
-        df = sns.load_dataset("diamonds")
-    elif dataset_option == "Wine":
-        from sklearn.datasets import load_wine
-        data = load_wine()
-        df = pd.DataFrame(data.data, columns=data.feature_names)
-        df["target"] = data.target
-    elif uploaded_file:
-        df = pd.read_csv(uploaded_file)
+if uploaded_file:
 
-    st.session_state["df"] = df
+    # File info
+    st.info(f"**File:** {uploaded_file.name} | {uploaded_file.type}")
 
-# ---------------- DISPLAY ----------------
-if st.session_state["df"] is not None:
-    df = st.session_state["df"]
+    # Read file
+    if uploaded_file.type == "text/plain":
+        text = read_txt(uploaded_file)
+    elif uploaded_file.type == "application/pdf":
+        text = read_pdf(uploaded_file)
+    elif uploaded_file.type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+        text = read_docx(uploaded_file)
+    else:
+        st.error("Unsupported file type")
+        st.stop()
 
-    st.subheader("Dataset")
-    st.dataframe(df)
-    st.write("Shape:", df.shape)
-    st.dataframe(df.isnull().sum())
+    # -----------------------------
+    # PREVIEW
+    # -----------------------------
+    with st.expander("🔍 Preview Raw Text"):
+        st.write(text[:2000] + "..." if len(text) > 2000 else text)
 
-    # -------- HANDLE NULL --------
-    if st.button("Handle Missing Values"):
-        df_clean = df.copy()
+    # -----------------------------
+    # PROCESSING
+    # -----------------------------
+    text = clean_text(text)
 
-        num_cols = df_clean.select_dtypes(include=np.number).columns
-        cat_cols = df_clean.select_dtypes(exclude=np.number).columns
+    # Stopwords handling
+    stopwords = set()
+    if use_stopwords:
+        stopwords = STOPWORDS
 
-        for col in num_cols:
-            df_clean[col].fillna(df_clean[col].median(), inplace=True)
+    if custom_stopwords:
+        custom = set([w.strip().lower() for w in custom_stopwords.split(",")])
+        stopwords = stopwords.union(custom)
 
-        for col in cat_cols:
-            df_clean[col].fillna(df_clean[col].mode()[0], inplace=True)
+    text = remove_stopwords(text, stopwords)
 
-        st.session_state["df_clean"] = df_clean
+    if not text.strip():
+        st.warning("No valid text after processing.")
+        st.stop()
 
-    if st.session_state["df_clean"] is not None:
-        st.success("Missing handled")
-        st.dataframe(st.session_state["df_clean"])
+    # -----------------------------
+    # WORD FREQUENCY
+    # -----------------------------
+    word_freq = compute_word_freq(text)
 
-    # -------- ENCODE --------
-    if st.button("Encode Dataset") and st.session_state["df_clean"] is not None:
-        df_encoded = pd.get_dummies(st.session_state["df_clean"], drop_first=True)
-        st.session_state["df_encoded"] = df_encoded
+    # -----------------------------
+    # LAYOUT
+    # -----------------------------
+    col1, col2 = st.columns([2, 1])
 
-    if st.session_state["df_encoded"] is not None:
-        st.success("Encoded")
-        st.dataframe(st.session_state["df_encoded"])
+    with col1:
+        st.subheader("☁️ Word Cloud")
 
-        # -------- TARGET --------
-        target = st.selectbox("Select Target", st.session_state["df_encoded"].columns)
+        fig, ax = plt.subplots(figsize=(width/100, height/100))
 
-        X = st.session_state["df_encoded"].drop(target, axis=1)
-        y = st.session_state["df_encoded"][target]
+        wc = WordCloud(
+            width=width,
+            height=height,
+            background_color="white",
+            max_words=max_words,
+            colormap=colormap
+        ).generate(text)
 
-        st.session_state["X"] = X
-        st.session_state["y"] = y
+        ax.imshow(wc, interpolation="bilinear")
+        ax.axis("off")
 
-        # -------- PROBLEM TYPE --------
-        if y.nunique() <= 10:
-            problem_type = "classification"
-        else:
-            problem_type = "regression"
+        st.pyplot(fig)
 
-        st.session_state["problem_type"] = problem_type
-        st.info(f"Problem Type: {problem_type}")
+        # Download options
+        format_ = st.selectbox("Export Format", ["png", "jpeg", "svg", "pdf"])
+        dpi = st.slider("Resolution (DPI)", 100, 500, 300)
 
-        # -------- SCALING --------
-        scaler_option = st.selectbox(
-            "Scaler",
-            ["None", "StandardScaler", "MinMaxScaler"]
-        )
+        st.markdown(download_image(fig, format_, dpi), unsafe_allow_html=True)
 
-        if st.button("Apply Scaling"):
-            X_scaled = X.copy()
+    with col2:
+        st.subheader("📊 Top Words")
+        st.dataframe(word_freq.head(20), use_container_width=True)
 
-            if scaler_option == "StandardScaler":
-                scaler = StandardScaler()
-                X_scaled = scaler.fit_transform(X_scaled)
+        st.markdown(download_csv(word_freq), unsafe_allow_html=True)
 
-            elif scaler_option == "MinMaxScaler":
-                scaler = MinMaxScaler()
-                X_scaled = scaler.fit_transform(X_scaled)
+    # -----------------------------
+    # OPTIONAL: BAR CHART
+    # -----------------------------
+    st.subheader("📈 Word Frequency Chart")
 
-            X_scaled = pd.DataFrame(X_scaled, columns=X.columns)
+    top_n = st.slider("Top N words", 5, 50, 15)
 
-            st.session_state["X"] = X_scaled
-            st.success("Scaled")
+    chart_data = word_freq.head(top_n).set_index("Word")
 
-    # -------- MODEL SUGGESTION --------
-    if st.session_state["X"] is not None:
+    st.bar_chart(chart_data)
 
-        X = st.session_state["X"]
-        y = st.session_state["y"]
-        problem_type = st.session_state["problem_type"]
+else:
+    st.warning("Upload a file to begin.")
 
-        if st.button("Suggest Best Model"):
-            models = {
-                "Logistic Regression": LogisticRegression(max_iter=1000),
-                "Random Forest": RandomForestClassifier(),
-                "KNN": KNeighborsClassifier()
-            }
 
-            best_model = None
-            best_score = -np.inf
 
-            for name, model in models.items():
-                try:
-                    score = np.mean(cross_val_score(model, X, y, cv=3))
-                    if score > best_score:
-                        best_score = score
-                        best_model = name
-                except:
-                    pass
 
-            st.session_state["suggested_model"] = best_model
-            st.success(f"Suggested: {best_model}")
 
-        # -------- MODEL UI --------
-        model_list = [
-            "Logistic Regression", "Random Forest",
-            "Decision Tree", "KNN", "SVM",
-            "SGD Classifier"
-        ]
 
-        if problem_type == "regression":
-            model_list = [
-                "Linear Regression", "Random Forest",
-                "Decision Tree", "KNN", "SVR",
-                "SGD Regressor"
-            ]
 
-        if st.session_state["suggested_model"]:
-            st.info(f"Recommended: {st.session_state['suggested_model']}")
 
-        model_option = st.selectbox("Model", model_list)
 
-        # -------- PARAMETERS --------
-        params = {}
-
-        if model_option == "Random Forest":
-            params["n_estimators"] = st.slider("n_estimators", 10, 200, 100)
-
-        elif model_option == "KNN":
-            params["n_neighbors"] = st.slider("n_neighbors", 1, 15, 5)
-
-        elif "SGD" in model_option:
-            params["epochs"] = st.slider("Epochs", 1, 30, 10)
-
-        # -------- TRAIN --------
-        if st.button("Train Model"):
-
-            X_train, X_test, y_train, y_test = train_test_split(
-                X, y, test_size=0.2, random_state=42
-            )
-
-            # ---- MODEL BUILD ----
-            if model_option == "Logistic Regression":
-                model = LogisticRegression(max_iter=1000)
-
-            elif model_option == "Random Forest":
-                if problem_type == "classification":
-                    model = RandomForestClassifier(n_estimators=params.get("n_estimators", 100))
-                else:
-                    model = RandomForestRegressor(n_estimators=params.get("n_estimators", 100))
-
-            elif model_option == "Decision Tree":
-                model = DecisionTreeClassifier() if problem_type == "classification" else DecisionTreeRegressor()
-
-            elif model_option == "KNN":
-                model = KNeighborsClassifier(n_neighbors=params.get("n_neighbors", 5)) \
-                    if problem_type == "classification" else KNeighborsRegressor()
-
-            elif model_option == "SVM":
-                model = SVC() if problem_type == "classification" else SVR()
-
-            # ---- SGD WITH EPOCHS ----
-            elif model_option == "SGD Classifier":
-                model = SGDClassifier()
-                progress = st.progress(0)
-
-                classes = np.unique(y_train)
-                for epoch in range(params["epochs"]):
-                    model.partial_fit(X_train, y_train, classes=classes)
-                    progress.progress((epoch+1)/params["epochs"])
-
-            elif model_option == "SGD Regressor":
-                model = SGDRegressor()
-                progress = st.progress(0)
-
-                for epoch in range(params["epochs"]):
-                    model.partial_fit(X_train, y_train)
-                    progress.progress((epoch+1)/params["epochs"])
-
-            else:
-                model.fit(X_train, y_train)
-
-            if "SGD" not in model_option:
-                with st.spinner("Training..."):
-                    time.sleep(1)
-                    model.fit(X_train, y_train)
-
-            st.session_state["model"] = model
-            st.session_state["X_test"] = X_test
-            st.session_state["y_test"] = y_test
-            st.session_state["trained"] = True
-
-            st.success("Model trained!")
-
-    # -------- PREDICT --------
-    if st.session_state["trained"]:
-
-        if st.button("Predict"):
-
-            model = st.session_state["model"]
-            X_test = st.session_state["X_test"]
-            y_test = st.session_state["y_test"]
-
-            y_pred = model.predict(X_test)
-
-            st.dataframe(pd.DataFrame(y_pred, columns=["Prediction"]))
-
-            problem_type = st.session_state["problem_type"]
-
-            if problem_type == "classification":
-                acc = accuracy_score(y_test, y_pred)
-                st.write("Accuracy:", acc)
-                score = acc
-            else:
-                r2 = r2_score(y_test, y_pred)
-                st.write("R2:", r2)
-                score = r2
-
-            # feedback
-            if score > 0.85:
-                st.success("🔥 Excellent model!")
-            elif score > 0.65:
-                st.info("👍 Good but improvable")
-            else:
-                st.warning("⚠️ Poor performance")
-
-            csv = pd.DataFrame(y_pred).to_csv(index=False)
-
-            st.download_button("Download Predictions", csv, "pred.csv")
-
-    st.success("🎉 Pipeline complete!")
