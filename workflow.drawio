@@ -1,0 +1,91 @@
+<mxfile host="65bd71144e">
+    <diagram id="_3LxhF8aFgazOcYiAlky" name="Page-1">
+        <mxGraphModel dx="1213" dy="281" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="8" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" parent="1" source="7" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="130" y="200" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="15" style="edgeStyle=none;html=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="7" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="230" y="80" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="7" value="&lt;h1 style=&quot;margin-top: 0px;&quot;&gt;&lt;font style=&quot;font-size: 15px;&quot;&gt;Auto-prediction ml app&lt;/font&gt;&lt;/h1&gt;&lt;p&gt;In this app we are going to make predictions from the different selected datasets from the users and their respective choices of the columns&lt;/p&gt;" style="text;html=1;whiteSpace=wrap;overflow=hidden;rounded=0;fillColor=#e1d5e7;strokeColor=#9673a6;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="20" width="180" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="11" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" parent="1" source="9" target="12" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="135" y="370" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="9" value="&lt;font&gt;step 1: At first we are going to make an interactive web-app design (likely inspired from the other data-prediction apps like(pecanai,ripenai)&lt;/font&gt;&lt;div&gt;##&lt;b&gt;NOTE : IN ORDER TO MAKE A WEB-APP WE ARE GOING TO USE PYTHON , SCIKITLEARN AND STREAMLIT&lt;/b&gt;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" parent="1" vertex="1">
+                    <mxGeometry x="10" y="200" width="250" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="13" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" parent="1" source="12" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="135" y="600" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="12" value="&lt;font&gt;STEP-2 : Add an example dataset button&lt;/font&gt;&lt;div&gt;&lt;font&gt;ask the user to select the dataset from&amp;nbsp;&lt;/font&gt;&lt;/div&gt;&lt;div&gt;&lt;font&gt;the existing slide-pointer..&lt;/font&gt;&lt;/div&gt;&lt;div&gt;&lt;font&gt;and here we actually provide&amp;nbsp;&lt;/font&gt;&lt;/div&gt;&lt;div&gt;&lt;font&gt;some sample datasets like&lt;/font&gt;&lt;/div&gt;&lt;div&gt;&lt;font&gt;&amp;nbsp;&quot;titanic&quot; , &quot;tips&quot;&lt;/font&gt;&lt;div&gt;&lt;font&gt;&quot;iris&quot; , &quot;diamonds&quot;&lt;/font&gt;&lt;/div&gt;&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" parent="1" vertex="1">
+                    <mxGeometry y="390" width="270" height="160" as="geometry"/>
+                </mxCell>
+                <mxCell id="18" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" parent="1" source="14" target="19" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="155" y="790" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="14" value="STEP 3 : Now show some details related to the&amp;nbsp;&lt;div&gt;selected dataset from the users like&amp;nbsp;&lt;/div&gt;&lt;div&gt;- total number of null values are there are not&amp;nbsp;&lt;/div&gt;&lt;div&gt;- datatypes of the columns&lt;/div&gt;" style="shape=hexagon;perimeter=hexagonPerimeter2;whiteSpace=wrap;html=1;fixedSize=1;fillColor=#ffe6cc;strokeColor=#d79b00;" parent="1" vertex="1">
+                    <mxGeometry x="10" y="610" width="290" height="120" as="geometry"/>
+                </mxCell>
+                <mxCell id="21" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;" parent="1" source="19" target="20" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="19" value="Step 4:&amp;nbsp; Add some buttons besides the (step 3) details and ask the users to respective command-&lt;div&gt;Button 1 : command -1 ask the users to remove the&amp;nbsp;&lt;/div&gt;&lt;div&gt;null values completely by clicking here.&lt;/div&gt;&lt;div&gt;Button 2: command -2 : ask the users to enocode the null values by using mean , median and mode&amp;nbsp;&lt;/div&gt;&lt;div&gt;Button 3 : command 3: ask the user to enode the&amp;nbsp;&lt;/div&gt;&lt;div&gt;null values with the certain encoders like label encoders , one-hot encoder and give them their&amp;nbsp;&lt;/div&gt;&lt;div&gt;choices of scrollabel list according to the dtype of the columns&amp;nbsp;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="1" vertex="1">
+                    <mxGeometry y="760" width="280" height="170" as="geometry"/>
+                </mxCell>
+                <mxCell id="22" style="edgeStyle=none;html=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" parent="1" source="20" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="20" y="980" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="27" style="edgeStyle=none;html=1;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="20" target="26" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="20" value="Step 5 : After encoding of (step-4) pop a message on the screen that encoding done successfully and there is no null values present in the dataset .&lt;div&gt;&lt;br&gt;&lt;/div&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="1" vertex="1">
+                    <mxGeometry x="10" y="970" width="240" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="30" value="" style="edgeStyle=none;html=1;" parent="1" source="26" target="29" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="26" value="Step 6 : &lt;b&gt;SCALILING ::&amp;nbsp;&lt;/b&gt;Add a button to the users and below that button there should be a pop message that tell the user that&amp;nbsp;&lt;div&gt;&quot;click here to SCALE THE DATA&quot;&amp;nbsp;&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1ba1e2;fontColor=#ffffff;strokeColor=#006EAF;" parent="1" vertex="1">
+                    <mxGeometry x="10" y="1080" width="260" height="110" as="geometry"/>
+                </mxCell>
+                <mxCell id="32" value="" style="edgeStyle=none;html=1;" parent="1" source="29" target="31" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="29" value="STEP 7 : Select the X and y parameters of the dataset columns for TRAINING.&lt;div&gt;&lt;font color=&quot;#000000&quot;&gt;Ask the users to select the X and y parameters from the dataset&amp;nbsp;&lt;br&gt;&lt;/font&gt;&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;/div&gt;" style="whiteSpace=wrap;html=1;fillColor=#b0e3e6;rounded=1;strokeColor=#0e8088;" parent="1" vertex="1">
+                    <mxGeometry y="1220" width="290" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="34" value="" style="edgeStyle=none;html=1;" parent="1" source="31" target="33" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="31" value="STEP 8 : now ask the user to select the particular model for training and predictions&amp;nbsp;" style="whiteSpace=wrap;html=1;fillColor=#fad7ac;strokeColor=#b46504;rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="30" y="1350" width="250" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="36" value="" style="edgeStyle=none;html=1;" parent="1" source="33" target="35" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="33" value="&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;div&gt;&lt;br&gt;&lt;/div&gt;Step 9 : Now show the accuracy&lt;div&gt;&amp;nbsp;metrics of&amp;nbsp;&lt;div&gt;the model and also provide&lt;/div&gt;&lt;div&gt;&amp;nbsp;accuracy score on the random dataset&lt;/div&gt;&lt;div&gt;&lt;br&gt;&lt;div&gt;&lt;br&gt;&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;fillColor=#fad7ac;strokeColor=#b46504;rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="-10" y="1490" width="320" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="35" value="step 10 : add a pop-up me" style="whiteSpace=wrap;html=1;fillColor=#fad7ac;strokeColor=#b46504;rounded=1;" parent="1" vertex="1">
+                    <mxGeometry x="90" y="1690" width="220" height="60" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>
