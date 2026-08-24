@@ -1,199 +1,261 @@
 import streamlit as st
 import pandas as pd
-import matplotlib.pyplot as plt
-from wordcloud import WordCloud, STOPWORDS
-from io import BytesIO
-import base64
-import PyPDF2
-from docx import Document
-import re
+import yfinance as yf
+from prophet import Prophet
+from prophet.plot import plot_plotly
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error
+import numpy as np
+import plotly.graph_objs as go
 
-# -----------------------------
-# CONFIG
-# -----------------------------
+# =====================================================
+# PAGE CONFIG
+# =====================================================
+
 st.set_page_config(
-    page_title="Advanced Word Cloud Generator",
+    page_title="Stock Prediction App",
+    page_icon="📈",
     layout="wide"
 )
 
-st.title("☁️ Advanced Word Cloud Generator")
+st.title("📈 Stock Price Prediction App")
 
-# -----------------------------
-# FILE READERS (CACHED)
-# -----------------------------
-@st.cache_data(show_spinner=False)
-def read_txt(file):
-    return file.getvalue().decode("utf-8", errors="ignore")
+# =====================================================
+# SIDEBAR
+# =====================================================
 
-@st.cache_data(show_spinner=False)
-def read_docx(file):
-    doc = Document(file)
-    return "\n".join([para.text for para in doc.paragraphs])
+st.sidebar.header("Configuration")
 
-@st.cache_data(show_spinner=False)
-def read_pdf(file):
-    pdf = PyPDF2.PdfReader(file)
-    return " ".join([page.extract_text() or "" for page in pdf.pages])
+# STOCK DROPDOWN
+stock_options = {
+    "Apple": "AAPL",
+    "Google": "GOOG",
+    "Microsoft": "MSFT",
+    "Tesla": "TSLA",
+    "Amazon": "AMZN",
+    "Netflix": "NFLX",
+    "Meta": "META",
+    "Nvidia": "NVDA"
+}
 
-# -----------------------------
-# TEXT CLEANING PIPELINE
-# -----------------------------
-def clean_text(text, lowercase=True, remove_punctuation=True):
-    if lowercase:
-        text = text.lower()
-    if remove_punctuation:
-        text = re.sub(r"[^\w\s]", "", text)
-    return text
-
-def remove_stopwords(text, stopwords_set):
-    words = text.split()
-    return " ".join([w for w in words if w not in stopwords_set])
-
-def compute_word_freq(text):
-    df = pd.DataFrame({'Word': text.split()})
-    freq = df.value_counts().reset_index(name='Count')
-    return freq.sort_values(by="Count", ascending=False)
-
-# -----------------------------
-# DOWNLOAD UTILITIES
-# -----------------------------
-def download_image(fig, format_, dpi):
-    buf = BytesIO()
-    fig.savefig(buf, format=format_, dpi=dpi, bbox_inches="tight")
-    buf.seek(0)
-    b64 = base64.b64encode(buf.read()).decode()
-    href = f'<a href="data:image/{format_};base64,{b64}" download="wordcloud.{format_}">📥 Download Image</a>'
-    return href
-
-def download_csv(df):
-    csv = df.to_csv(index=False)
-    b64 = base64.b64encode(csv.encode()).decode()
-    href = f'<a href="data:file/csv;base64,{b64}" download="word_count.csv">📥 Download CSV</a>'
-    return href
-
-# -----------------------------
-# SIDEBAR CONTROLS
-# -----------------------------
-st.sidebar.header("⚙️ Controls")
-
-use_stopwords = st.sidebar.checkbox("Use default stopwords", True)
-custom_stopwords = st.sidebar.text_area("Custom stopwords (comma-separated)")
-
-width = st.sidebar.slider("Width", 400, 2000, 1200)
-height = st.sidebar.slider("Height", 200, 2000, 800)
-max_words = st.sidebar.slider("Max Words", 50, 500, 200)
-
-colormap = st.sidebar.selectbox(
-    "Color Map",
-    ["viridis", "plasma", "inferno", "magma", "cividis"]
+selected_stock_name = st.sidebar.selectbox(
+    "Select Stock",
+    list(stock_options.keys())
 )
 
-# -----------------------------
-# FILE UPLOAD
-# -----------------------------
-uploaded_file = st.file_uploader("📁 Upload TXT, PDF, or DOCX", type=["txt", "pdf", "docx"])
+stock_symbol = stock_options[selected_stock_name]
 
-if uploaded_file:
+# MODEL DROPDOWN
+model_name = st.sidebar.selectbox(
+    "Select Model",
+    [
+        "Prophet",
+        "Linear Regression",
+        "Random Forest"
+    ]
+)
 
-    # File info
-    st.info(f"**File:** {uploaded_file.name} | {uploaded_file.type}")
+# YEARS SLIDER
+years = st.sidebar.slider(
+    "Years of Prediction",
+    1,
+    5
+)
 
-    # Read file
-    if uploaded_file.type == "text/plain":
-        text = read_txt(uploaded_file)
-    elif uploaded_file.type == "application/pdf":
-        text = read_pdf(uploaded_file)
-    elif uploaded_file.type == "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
-        text = read_docx(uploaded_file)
-    else:
-        st.error("Unsupported file type")
-        st.stop()
+period = years * 365
 
-    # -----------------------------
-    # PREVIEW
-    # -----------------------------
-    with st.expander("🔍 Preview Raw Text"):
-        st.write(text[:2000] + "..." if len(text) > 2000 else text)
+# =====================================================
+# LOAD DATA
+# =====================================================
 
-    # -----------------------------
-    # PROCESSING
-    # -----------------------------
-    text = clean_text(text)
+@st.cache_data
+def load_data(ticker):
 
-    # Stopwords handling
-    stopwords = set()
-    if use_stopwords:
-        stopwords = STOPWORDS
+    data = yf.download(
+        ticker,
+        start="2015-01-01",
+        progress=False
+    )
 
-    if custom_stopwords:
-        custom = set([w.strip().lower() for w in custom_stopwords.split(",")])
-        stopwords = stopwords.union(custom)
+    data.reset_index(inplace=True)
 
-    text = remove_stopwords(text, stopwords)
+    # Fix multi-index issue
+    if isinstance(data.columns, pd.MultiIndex):
+        data.columns = data.columns.get_level_values(0)
 
-    if not text.strip():
-        st.warning("No valid text after processing.")
-        st.stop()
+    return data
 
-    # -----------------------------
-    # WORD FREQUENCY
-    # -----------------------------
-    word_freq = compute_word_freq(text)
+with st.spinner("Loading Stock Data..."):
+    data = load_data(stock_symbol)
 
-    # -----------------------------
-    # LAYOUT
-    # -----------------------------
-    col1, col2 = st.columns([2, 1])
+# =====================================================
+# RAW DATA
+# =====================================================
 
-    with col1:
-        st.subheader("☁️ Word Cloud")
+st.subheader(f"Raw Data - {selected_stock_name}")
 
-        fig, ax = plt.subplots(figsize=(width/100, height/100))
+st.write(data.tail())
 
-        wc = WordCloud(
-            width=width,
-            height=height,
-            background_color="white",
-            max_words=max_words,
-            colormap=colormap
-        ).generate(text)
+# =====================================================
+# RAW DATA PLOT
+# =====================================================
 
-        ax.imshow(wc, interpolation="bilinear")
-        ax.axis("off")
+st.subheader("Stock Price Chart")
 
-        st.pyplot(fig)
+fig = go.Figure()
 
-        # Download options
-        format_ = st.selectbox("Export Format", ["png", "jpeg", "svg", "pdf"])
-        dpi = st.slider("Resolution (DPI)", 100, 500, 300)
+fig.add_trace(
+    go.Scatter(
+        x=data['Date'],
+        y=data['Open'],
+        name='Open Price'
+    )
+)
 
-        st.markdown(download_image(fig, format_, dpi), unsafe_allow_html=True)
+fig.add_trace(
+    go.Scatter(
+        x=data['Date'],
+        y=data['Close'],
+        name='Close Price'
+    )
+)
 
-    with col2:
-        st.subheader("📊 Top Words")
-        st.dataframe(word_freq.head(20), use_container_width=True)
+fig.layout.update(
+    title_text='Stock Market Data',
+    xaxis_rangeslider_visible=True
+)
 
-        st.markdown(download_csv(word_freq), unsafe_allow_html=True)
+st.plotly_chart(fig, use_container_width=True)
 
-    # -----------------------------
-    # OPTIONAL: BAR CHART
-    # -----------------------------
-    st.subheader("📈 Word Frequency Chart")
+# =====================================================
+# PROPHET MODEL
+# =====================================================
 
-    top_n = st.slider("Top N words", 5, 50, 15)
+if model_name == "Prophet":
 
-    chart_data = word_freq.head(top_n).set_index("Word")
+    st.subheader("Using Prophet Model")
 
-    st.bar_chart(chart_data)
+    df_train = pd.DataFrame()
 
-else:
-    st.warning("Upload a file to begin.")
+    df_train['ds'] = pd.to_datetime(data['Date'])
+    df_train['y'] = data['Close'].astype(float)
+
+    df_train.dropna(inplace=True)
+
+    model = Prophet()
+
+    with st.spinner("Training Prophet Model..."):
+        model.fit(df_train)
+
+    future = model.make_future_dataframe(
+        periods=period
+    )
+
+    forecast = model.predict(future)
+
+    st.subheader("Forecast Data")
+
+    st.write(
+        forecast[['ds', 'yhat', 'yhat_lower', 'yhat_upper']].tail()
+    )
+
+    st.subheader("Forecast Plot")
+
+    fig1 = plot_plotly(model, forecast)
+
+    st.plotly_chart(fig1, use_container_width=True)
+
+# =====================================================
+# LINEAR REGRESSION MODEL
+# =====================================================
+
+elif model_name == "Linear Regression":
+
+    st.subheader("Using Linear Regression")
+
+    df = data[['Close']].copy()
+
+    df['Prediction'] = df[['Close']].shift(-period)
+
+    X = np.array(df.drop(['Prediction'], axis=1))[:-period]
+    y = np.array(df['Prediction'])[:-period]
+
+    model = LinearRegression()
+
+    with st.spinner("Training Linear Regression..."):
+        model.fit(X, y)
+
+    x_future = df.drop(['Prediction'], axis=1)[:-period]
+    x_future = x_future.tail(period)
+
+    prediction = model.predict(x_future)
+
+    st.subheader("Predicted Prices")
+
+    st.write(prediction)
+
+    # Plot
+    fig = go.Figure()
+
+    fig.add_trace(
+        go.Scatter(
+            y=prediction,
+            name="Predicted Price"
+        )
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+# =====================================================
+# RANDOM FOREST MODEL
+# =====================================================
+
+elif model_name == "Random Forest":
+
+    st.subheader("Using Random Forest")
+
+    df = data[['Close']].copy()
+
+    df['Prediction'] = df[['Close']].shift(-period)
+
+    X = np.array(df.drop(['Prediction'], axis=1))[:-period]
+    y = np.array(df['Prediction'])[:-period]
+
+    model = RandomForestRegressor(
+        n_estimators=100
+    )
+
+    with st.spinner("Training Random Forest..."):
+        model.fit(X, y)
+
+    x_future = df.drop(['Prediction'], axis=1)[:-period]
+    x_future = x_future.tail(period)
+
+    prediction = model.predict(x_future)
+
+    st.subheader("Predicted Prices")
+
+    st.write(prediction)
+
+    fig = go.Figure()
+
+    fig.add_trace(
+        go.Scatter(
+            y=prediction,
+            name="Predicted Price"
+        )
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+# =====================================================
+# FOOTER
+# =====================================================
+
+st.markdown("---")
+st.write("Built with Streamlit, Prophet, Scikit-Learn and Yahoo Finance")
 
 
-
-
-
-
-
-
-
+    
+  
